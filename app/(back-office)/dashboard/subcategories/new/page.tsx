@@ -1,5 +1,5 @@
 import { getJSON } from "@/lib/apiRequest";
-import SubCategoryForm from "../SubCategoryForm";
+import SubCategoryForm from "../Sub-CategoryForm";
 
 export default async function NewSubCategoryPage() {
   const categories = await getJSON<{ id: string; title: string }[]>(`${process.env.NEXT_PUBLIC_BASE_URL || ""}/api/categories`);

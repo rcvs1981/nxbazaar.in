@@ -1,53 +1,96 @@
 "use client";
-import { ColumnDef } from "@tanstack/react-table";
-import Image from "next/image";
-import Link from "next/link";
 
-export type CategoryRow = {
+import { ColumnDef } from "@tanstack/react-table";
+import { Checkbox } from "@/components/ui/checkbox";
+import DateColumn from "@/components/DataTableColumns/DateColumn";
+import ImageColumn from "@/components/DataTableColumns/ImageColumn";
+import SortableColumn from "@/components/DataTableColumns/SortableColumn";
+import ActionColumn from "@/components/DataTableColumns/ActionColumn";
+
+// ✅ Define your Category type
+export type Category = {
   id: string;
   title: string;
-  slug: string;
   imageUrl?: string | null;
+  description?: string | null;
   isActive: boolean;
-  createdAt: string;
+  createdAt: string | Date;
 };
 
-export const columns: ColumnDef<CategoryRow>[] = [
+export const columns: ColumnDef<Category>[] = [
+  {
+    id: "select",
+    header: ({ table }) => (
+      <Checkbox
+        checked={
+          table.getIsAllPageRowsSelected() ||
+          (table.getIsSomePageRowsSelected() && "indeterminate")
+        }
+        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+        aria-label="Select all"
+      />
+    ),
+    cell: ({ row }) => (
+      <Checkbox
+        checked={row.getIsSelected()}
+        onCheckedChange={(value) => row.toggleSelected(!!value)}
+        aria-label="Select row"
+      />
+    ),
+    enableSorting: false,
+    enableHiding: false,
+  },
+  {
+    accessorKey: "title",
+    header: ({ column }) => <SortableColumn column={column} title="Title" />,
+  },
   {
     accessorKey: "imageUrl",
-    header: "Image",
-    cell: ({ row }) => (
-      row.original.imageUrl ? (
-        <Image src={row.original.imageUrl} alt="img" width={40} height={40} className="rounded object-cover" />
-      ) : (
-        <div className="h-10 w-10 bg-gray-100 rounded" />
-      )
-    ),
+    header: "Category Image",
+    cell: ({ row }) => <ImageColumn row={row} accessorKey="imageUrl" />,
   },
-  { accessorKey: "title", header: "Title" },
-  { accessorKey: "slug", header: "Slug" },
+  // If you want to enable description, uncomment:
+  // {
+  //   accessorKey: "description",
+  //   header: "Description",
+  //   cell: ({ row }) => {
+  //     const description = row.getValue("description") as string;
+  //     return <div className="line-clamp-1">{description}</div>;
+  //   },
+  // },
   {
     accessorKey: "isActive",
-    header: "Status",
-    cell: ({ row }) => (
-      <span className={row.original.isActive ? "text-green-600" : "text-red-600"}>
-        {row.original.isActive ? "Active" : "Inactive"}
-      </span>
-    ),
-    sortingFn: (a, b) => Number(a.original.isActive) - Number(b.original.isActive),
+    header: "Active",
+    cell: ({ row }) => {
+      const isActive = row.getValue("isActive") as boolean;
+      return (
+        <span
+          className={`px-2 py-1 rounded-md text-xs font-medium ${
+            isActive ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
+          }`}
+        >
+          {isActive ? "Yes" : "No"}
+        </span>
+      );
+    },
   },
   {
     accessorKey: "createdAt",
-    header: () => <span>Date</span>,
-    cell: ({ row }) => new Date(row.original.createdAt).toLocaleDateString(),
+    header: "Date Created",
+    cell: ({ row }) => <DateColumn row={row} accessorKey="createdAt" />,
   },
   {
     id: "actions",
-    header: "Actions",
-    cell: ({ row }) => (
-      <div className="flex gap-2">
-        <Link href={`/categories/${row.original.id}`} className="text-blue-600">Edit</Link>
-      </div>
-    ),
+    cell: ({ row }) => {
+      const category = row.original;
+      return (
+        <ActionColumn
+          row={row}
+          title="Category"
+          editEndpoint={`categories/update/${category.id}`}
+          endpoint={`categories/${category.id}`}
+        />
+      );
+    },
   },
 ];

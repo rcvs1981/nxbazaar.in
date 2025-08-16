@@ -1,89 +1,135 @@
 "use client";
-import * as React from "react";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-import { zodResolver } from "@hookform/resolvers/zod";
+
+import ImageInput from "@/components/FormInputs/ImageInput";
+import SelectInput from "@/components/FormInputs/SelectInput";
+import SubmitButton from "@/components/FormInputs/SubmitButton";
+import TextareaInput from "@/components/FormInputs/TextAreaInput";
+import TextInput from "@/components/FormInputs/TextInput";
+import ToggleInput from "@/components/FormInputs/ToggleInput";
+import FormHeader from "@/components/backoffice/FormHeader";
 import { makePostRequest, makePutRequest } from "@/lib/apiRequest";
-import { UploadButton } from "@uploadthing/react";
-import { OurFileRouter } from "@/app/api/uploadthing/core";
+import { generateSlug } from "@/lib/generateSlug";
+import { useRouter } from "next/navigation";
 
-const schema = z.object({
-  title: z.string().min(2, "टाइटल ज़रूरी है"),
-  slug: z.string().min(2, "स्लग ज़रूरी है").regex(/^[a-z0-9-]+$/),
-  description: z.string().optional(),
-  imageUrl: z.string().url().optional().or(z.literal("")),
-  isActive: z.boolean().optional(), // ⬅ now optional
-});
+import React, { useState } from "react";
+import { useForm, SubmitHandler } from "react-hook-form";
 
-type FormValues = z.infer<typeof schema>; 
-export default function CategoryForm({
-  defaultValues = {},
-  id
-}: {
-  defaultValues?: Partial<FormValues>;
+// ------------------ Types -------------------
+interface CategoryFormData {
   id?: string;
-}) {
-  const { register, handleSubmit, setValue, formState: { errors, isSubmitting } } =
-    useForm<FormValues>({
-      resolver: zodResolver(schema),
-      defaultValues: {
-        title: "",
-        slug: "",
-        description: "",
-        imageUrl: "",
-        isActive: defaultValues?.isActive ?? true,
-        ...defaultValues,
-      }
-    });
+  title: string;
+  description?: string;
+  slug?: string;
+  imageUrl?: string;
+  isActive: boolean;
+}
 
-  // ✅ Define it here
-  const onSubmit = async (values: FormValues) => {
+interface NewCategoryFormProps {
+  updateData?: Partial<CategoryFormData>;
+}
+
+// ------------------ Component -------------------
+export default function NewCategoryForm({
+  updateData = {},
+}: NewCategoryFormProps) {
+  const initialImageUrl = updateData?.imageUrl ?? "";
+  const id = updateData?.id ?? "";
+  const [imageUrl, setImageUrl] = useState<string>(initialImageUrl);
+  const [loading, setLoading] = useState<boolean>(false);
+
+  const {
+    register,
+    reset,
+    watch,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<CategoryFormData>({
+    defaultValues: {
+      isActive: true,
+      ...updateData,
+    },
+  });
+
+  const isActive = watch("isActive");
+  const router = useRouter();
+
+  function redirect() {
+    router.push("/dashboard/categories");
+  }
+
+  const onSubmit: SubmitHandler<CategoryFormData> = async (data) => {
+    const slug = generateSlug(data.title);
+    data.slug = slug;
+    data.imageUrl = imageUrl;
+
     if (id) {
-      await makePutRequest(`/api/categories/${id}`, values);
+      data.id = id;
+      // Update request
+      makePutRequest(
+        setLoading,
+        `api/categories/${id}`,
+        data,
+        "Category",
+        redirect
+      );
+      console.log("Update Request: ", data);
     } else {
-      await makePostRequest(`/api/categories`, values);
+      // Create request
+      makePostRequest(
+        setLoading,
+        "api/categories",
+        data,
+        "Category",
+        reset,
+        redirect
+      );
+      setImageUrl("");
     }
-    window.location.href = "/categories";
   };
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 max-w-2xl">
-      <div>
-        <label className="block mb-1">Title</label>
-        <input className="w-full border rounded px-3 py-2" {...register("title")} />
-        {errors.title && <p className="text-red-600 text-sm">{errors.title.message}</p>}
-      </div>
-      <div>
-        <label className="block mb-1">Slug</label>
-        <input className="w-full border rounded px-3 py-2" {...register("slug")} />
-        {errors.slug && <p className="text-red-600 text-sm">{errors.slug.message}</p>}
-      </div>
-      <div>
-        <label className="block mb-1">Description</label>
-        <textarea className="w-full border rounded px-3 py-2" rows={4} {...register("description")} />
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className="w-full max-w-4xl p-4 bg-white border border-gray-200 rounded-lg shadow sm:p-6 md:p-8 dark:bg-gray-800 dark:border-gray-700 mx-auto my-3 "
+    >
+      <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">
+        <TextInput
+          label="Category Title"
+          name="title"
+          register={register}
+          errors={errors}
+        />
+
+        <TextareaInput
+          label="Category Description"
+          name="description"
+          register={register}
+          errors={errors}
+        />
+
+        <ImageInput
+          imageUrl={imageUrl}
+          setImageUrl={setImageUrl}
+          endpoint="categoryImageUploader"
+          label="Category Image"
+        />
+
+        <ToggleInput
+          label="Publish your Category"
+          name="isActive"
+          trueTitle="Active"
+          falseTitle="Draft"
+          register={register}
+        />
       </div>
 
-      <div className="space-y-2">
-        <label className="block">Image</label>
-      <UploadButton<OurFileRouter, "categoryImageUploader">
-  endpoint="categoryImageUploader"
-  onClientUploadComplete={(res) => {
-    const url = res?.[0]?.url ?? "";
-    setValue("imageUrl", url, { shouldDirty: true, shouldValidate: true });
-  }}
-  onUploadError={(e) => alert(e.message)}
-/>
-        <input type="hidden" {...register("imageUrl")} />
-        {errors.imageUrl && <p className="text-red-600 text-sm">{errors.imageUrl.message}</p>}
-      </div>
-
-      <div className="flex items-center gap-2">
-        <input id="isActive" type="checkbox" {...register("isActive")} />
-        <label htmlFor="isActive">Active</label>
-      </div>
-
-      <button disabled={isSubmitting} className="px-4 py-2 rounded bg-black text-white">
-        {id ? "Update" : "Create"}
-      </button>
+      <SubmitButton
+        isLoading={loading}
+        buttonTitle={id ? "Update Category" : "Create Category"}
+        loadingButtonTitle={`${
+          id ? "Updating" : "Creating"
+        } Category please wait...`}
+      />
     </form>
   );
 }

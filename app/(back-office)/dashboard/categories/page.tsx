@@ -1,21 +1,39 @@
 
-import { DataTable } from "@/components/data-table/DataTable";
-import DataTableToolbar from "@/components/data-table/DataTableToolbar";
-import { columns, CategoryRow } from "./columns";
+
+import React from "react";
 import Link from "next/link";
+import PageHeader from "@/components/backoffice/PageHeader";
+import { DataTable } from "@/components/data-table-components/DataTable";
+import { getData } from "@/lib/getData";
+import { columns } from "./columns";
 
-export default async function CategoriesPage() {
-  const data = await getJSON<CategoryRow[]>(`${process.env.NEXT_PUBLIC_BASE_URL || ""}/api/categories`);
+// Category type (adjust according to your DB schema)
+export interface Category {
+  id: string;
+  title: string;
+  slug: string;
+  imageUrl?: string;
+  description?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
 
+export default async function Page() {
+ const categories = await getData<Category>("categories");
 
   return (
-    <div className="p-6 space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Categories</h1>
-        <Link href="/categories/new" className="px-4 py-2 rounded bg-black text-white">Add New</Link>
+     <div>
+      {/* Header */}
+      <PageHeader
+        heading="Categories"
+        href="/dashboard/categories/new"
+        linkTitle="Add Category"
+      />
+
+      <div className="py-0">
+        <DataTable data={categories} columns={columns} />
       </div>
-     
-      <DataTable columns={columns} data={data} />
     </div>
   );
 }
